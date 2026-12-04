@@ -9,7 +9,7 @@ on:
       - 'README_ja.md'
       - 'README_zh.md'
       - '.github/workflows/sync-readme.yml'
-  workflow_dispatch: # 支持在 Actions 页面手动点按钮触发一次
+  workflow_dispatch:
 
 jobs:
   sync:
@@ -22,10 +22,21 @@ jobs:
 
       - name: Checkout public repo (integration-docs)
         uses: actions/checkout@v4
+        continue-on-error: true
         with:
           repository: yaobin-kid/integration-docs
           token: ${{ secrets.PUBLIC_DOCS_TOKEN }}
           path: public-repo
+
+      - name: Initialize public-repo if empty
+        run: |
+          if [ ! -d "public-repo/.git" ]; then
+            rm -rf public-repo
+            mkdir -p public-repo
+            cd public-repo
+            git init -b main
+            git remote add origin "https://x-access-token:${{ secrets.PUBLIC_DOCS_TOKEN }}@github.com/yaobin-kid/integration-docs.git"
+          fi
 
       - name: Copy README files
         run: |
@@ -43,10 +54,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B main
           git add README.md README_ja.md README_zh.md
           if git diff --staged --quiet; then
             echo "No changes in README files."
           else
             git commit -m "docs: sync README from ultrabarIntegrated (${GITHUB_SHA::7})"
-            git push
+            git push -u origin main
           fi
