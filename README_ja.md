@@ -127,7 +127,7 @@ public class BackgroundService extends Service {
     }
 
     private void startPluginClient() {
-        client = new PluginClient(); // デフォルト 127.0.0.1:39001
+        client = new PluginClient();
 
         // 1. 登録情報: name は表示名、packageName は applicationId と一致させる
         RegisterPayload rp = new RegisterPayload();
@@ -206,9 +206,6 @@ public class BackgroundService extends Service {
 
 ```
 startAsync()
-   │
-   ▼
-TCP 接続（127.0.0.1:39001）
    │
    ▼
 REGISTER ─────────► LineOS が packageName を検証

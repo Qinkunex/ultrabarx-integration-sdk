@@ -127,7 +127,7 @@ public class BackgroundService extends Service {
     }
 
     private void startPluginClient() {
-        client = new PluginClient(); // default 127.0.0.1:39001
+        client = new PluginClient();
 
         // 1. Registration info: name is the display name, packageName must equal applicationId
         RegisterPayload rp = new RegisterPayload();
@@ -206,9 +206,6 @@ With these three steps, your plugin can be discovered by LineOS and communicate 
 
 ```
 startAsync()
-   │
-   ▼
-TCP connect (127.0.0.1:39001)
    │
    ▼
 REGISTER ─────────► LineOS validates packageName

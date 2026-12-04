@@ -127,7 +127,7 @@ public class BackgroundService extends Service {
     }
 
     private void startPluginClient() {
-        client = new PluginClient(); // 默认连接 127.0.0.1:39001
+        client = new PluginClient();
 
         // 1. 注册信息：name 为展示名，packageName 必须等于 applicationId
         RegisterPayload rp = new RegisterPayload();
@@ -206,9 +206,6 @@ public class BackgroundService extends Service {
 
 ```
 startAsync()
-   │
-   ▼
-TCP 连接（127.0.0.1:39001）
    │
    ▼
 REGISTER ─────────► LineOS 校验 packageName
