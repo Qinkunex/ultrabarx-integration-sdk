@@ -1,0 +1,52 @@
+name: Sync README to integration-docs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'README.md'
+      - 'README_ja.md'
+      - 'README_zh.md'
+      - '.github/workflows/sync-readme.yml'
+  workflow_dispatch: # 支持在 Actions 页面手动点按钮触发一次
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private repo (ultrabarIntegrated)
+        uses: actions/checkout@v4
+        with:
+          path: private-repo
+
+      - name: Checkout public repo (integration-docs)
+        uses: actions/checkout@v4
+        with:
+          repository: yaobin-kid/integration-docs
+          token: ${{ secrets.PUBLIC_DOCS_TOKEN }}
+          path: public-repo
+
+      - name: Copy README files
+        run: |
+          for file in README.md README_ja.md README_zh.md; do
+            if [ -f "private-repo/$file" ]; then
+              cp -f "private-repo/$file" "public-repo/$file"
+              echo "Copied $file"
+            else
+              echo "Warning: $file not found in private-repo"
+            fi
+          done
+
+      - name: Commit and push to integration-docs
+        working-directory: public-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md README_ja.md README_zh.md
+          if git diff --staged --quiet; then
+            echo "No changes in README files."
+          else
+            git commit -m "docs: sync README from ultrabarIntegrated (${GITHUB_SHA::7})"
+            git push
+          fi
