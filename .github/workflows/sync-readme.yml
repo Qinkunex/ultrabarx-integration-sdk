@@ -14,17 +14,27 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
+
+    # ==========================================================
+    # 统一配置区（复用或换仓库时，优先改这里）
+    # ==========================================================
+    env:
+      TARGET_REPO: yaobin-kid/integration-docs      # 目标公开仓库（owner/repo）
+      TARGET_SUBDIR: ""                             # 目标子目录，如 "ultrabar"；放根目录则留空 ""
+      SOURCE_NAME: ultrabarIntegrated               # 源仓库标识（用于 commit message）
+      FILES_TO_COPY: "README.md README_ja.md README_zh.md" # 空格分隔的相对路径文件列表
+
     steps:
-      - name: Checkout private repo (ultrabarIntegrated)
+      - name: Checkout private repo
         uses: actions/checkout@v4
         with:
           path: private-repo
 
-      - name: Checkout public repo (integration-docs)
+      - name: Checkout public repo
         uses: actions/checkout@v4
         continue-on-error: true
         with:
-          repository: yaobin-kid/integration-docs
+          repository: ${{ env.TARGET_REPO }}
           token: ${{ secrets.PUBLIC_DOCS_TOKEN }}
           path: public-repo
 
@@ -35,30 +45,45 @@ jobs:
             mkdir -p public-repo
             cd public-repo
             git init -b main
-            git remote add origin "https://x-access-token:${{ secrets.PUBLIC_DOCS_TOKEN }}@github.com/yaobin-kid/integration-docs.git"
+            git remote add origin "https://x-access-token:${{ secrets.PUBLIC_DOCS_TOKEN }}@github.com/${{ env.TARGET_REPO }}.git"
           fi
 
-      - name: Copy README files
+      - name: Copy files
         run: |
-          for file in README.md README_ja.md README_zh.md; do
+          if [ -n "${{ env.TARGET_SUBDIR }}" ]; then
+            DEST_DIR="public-repo/${{ env.TARGET_SUBDIR }}"
+          else
+            DEST_DIR="public-repo"
+          fi
+          mkdir -p "$DEST_DIR"
+
+          for file in ${{ env.FILES_TO_COPY }}; do
             if [ -f "private-repo/$file" ]; then
-              cp -f "private-repo/$file" "public-repo/$file"
-              echo "Copied $file"
+              mkdir -p "$DEST_DIR/$(dirname "$file")"
+              cp -f "private-repo/$file" "$DEST_DIR/$file"
+              echo "Copied $file -> $DEST_DIR/$file"
             else
               echo "Warning: $file not found in private-repo"
             fi
           done
 
-      - name: Commit and push to integration-docs
+      - name: Commit and push to target repo
         working-directory: public-repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B main
-          git add README.md README_ja.md README_zh.md
-          if git diff --staged --quiet; then
-            echo "No changes in README files."
+
+          if [ -n "${{ env.TARGET_SUBDIR }}" ]; then
+            ADD_PATH="${{ env.TARGET_SUBDIR }}/"
           else
-            git commit -m "docs: sync README from ultrabarIntegrated (${GITHUB_SHA::7})"
+            ADD_PATH="${{ env.FILES_TO_COPY }}"
+          fi
+
+          git add $ADD_PATH
+          if git diff --staged --quiet; then
+            echo "No changes to push."
+          else
+            git commit -m "docs(${{ env.SOURCE_NAME }}): sync files (${GITHUB_SHA::7})"
             git push -u origin main
           fi
