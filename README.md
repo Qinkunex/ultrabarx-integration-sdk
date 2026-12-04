@@ -413,9 +413,9 @@ A2UI lets the plugin describe the UI in JSON, rendered by LineOS as a native int
 
 > 📖 **Important: protocol and rendering details follow the original library documentation**
 >
-> This SDK (ultrabarIntegrated) only handles the **A2UI message transport channel between the plugin and LineOS**. The A2UI JSON format specification, component catalog, data binding syntax, and Action semantics are implemented and defined by the rendering library **[a2ui-android](https://github.com/yaobin-kid/a2ui-android)** integrated into LineOS.
+> This SDK (ultrabarIntegrated) only handles the **A2UI message transport channel between the plugin and LineOS**. The A2UI JSON format specification, component catalog, data binding syntax, and Action semantics are implemented and defined by the rendering library **[a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui)** integrated into LineOS.
 >
-> **Before writing A2UI JSON, be sure to read the original library docs: [https://github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android)**
+> **Before writing A2UI JSON, be sure to read the original library docs: [https://github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui)**
 >
 > - Protocol version: **A2UI v0.9.1**
 > - Official spec: [A2UI v0.9.1 Specification](https://a2ui.org/specification/v0.9-a2ui/)
@@ -517,7 +517,7 @@ Escaping rules: write `~` as `~0`, `/` as `~1`.
 
 **List dynamic rendering:** `Row`/`Column`/`List`'s `children` supports `{ "path": "/arrayPath", "componentId": "templateComponentId" }`; the engine iterates the array and generates a template instance for each item; inside the template component you can write **relative paths** (without `/`), which are automatically prepended to the current array item path.
 
-> 📖 See the original library docs "[Data Binding](https://github.com/yaobin-kid/a2ui-android#4-数据绑定data-model-binding)" chapter for full details.
+> 📖 See the original library docs "[Data Binding](https://github.com/Qinkunex/ultrabarx-a2ui#4-数据绑定data-model-binding)" chapter for full details.
 
 ### 5.5 Update Data sendA2UIUpdateDataModel
 
@@ -629,7 +629,7 @@ public void onA2UIActionCall(A2UIActionCallPayload payload, A2UIActionCallRespon
 }
 ```
 
-> 📖 For the full semantics of the three action forms, the list of built-in functions, and custom function registration, see the original library docs "[Action Usage](https://github.com/yaobin-kid/a2ui-android#34-action-用法button-交互)" chapter.
+> 📖 For the full semantics of the three action forms, the list of built-in functions, and custom function registration, see the original library docs "[Action Usage](https://github.com/Qinkunex/ultrabarx-a2ui#34-action-用法button-交互)" chapter.
 
 ### 5.7 LineOS Active Pull onA2UIDataRequest
 
@@ -767,7 +767,7 @@ server.notifyA2UIRender(packageName, instanceId, layoutId, cardId, argsMap,
 
 | Reference | Link | Description |
 | --------- | ---- | ----------- |
-| a2ui-android rendering library | [github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android) | **Authoritative A2UI JSON writing doc**: component catalog, styles, data binding, actions, functions |
+| a2ui-android rendering library | [github.com/yaobin-kid/a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui) | **Authoritative A2UI JSON writing doc**: component catalog, styles, data binding, actions, functions |
 | A2UI official spec | [a2ui.org/specification/v0.9-a2ui](https://a2ui.org/specification/v0.9-a2ui/) | Protocol spec original text |
 | RFC 6901 JSON Pointer | [tools.ietf.org/html/rfc6901](https://tools.ietf.org/html/rfc6901) | Data binding path syntax |
 
