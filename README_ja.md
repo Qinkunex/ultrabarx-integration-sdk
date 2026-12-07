@@ -54,7 +54,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.yaobin-kid:ultrabarIntegrated:1.1.0'
+   implementation 'com.github.qinkunex:ultrabarx-integration-sdk:1.1.1'
+
     implementation "io.netty:netty-all:4.1.94.Final"
     implementation "com.fasterxml.jackson.core:jackson-databind:2.15.2"
     implementation "org.slf4j:slf4j-simple:2.0.7"
@@ -410,9 +411,9 @@ A2UI はプラグインが JSON で UI を記述し、LineOS がネイティブ�
 
 > 📖 **重要: プロトコルと描画の詳細は元のライブラリドキュメントに従う**
 >
-> 本 SDK（ultrabarIntegrated）は**プラグイン ↔ LineOS 間の A2UI メッセージ転送チャネル**を担当するだけです。A2UI JSON のフォーマット仕様、コンポーネントカタログ、データバインディング構文、Action セマンティクスは、LineOS に統合された描画ライブラリ **[a2ui-android](https://github.com/yaobin-kid/a2ui-android)** によって実装・定義されています。
+> 本 SDK（ultrabarIntegrated）は**プラグイン ↔ LineOS 間の A2UI メッセージ転送チャネル**を担当するだけです。A2UI JSON のフォーマット仕様、コンポーネントカタログ、データバインディング構文、Action セマンティクスは、LineOS に統合された描画ライブラリ **[a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui)** によって実装・定義されています。
 >
-> **A2UI JSON を書く前に、必ず元のライブラリドキュメントをお読みください: [https://github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android)**
+> **A2UI JSON を書く前に、必ず元のライブラリドキュメントをお読みください: [https://github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui)**
 >
 > - プロトコルバージョン: **A2UI v0.9.1**
 > - 公式仕様: [A2UI v0.9.1 Specification](https://a2ui.org/specification/v0.9-a2ui/)
@@ -514,7 +515,7 @@ client.refreshA2UI(new A2UIRefreshItem("inst-example", "example-focus", uiList))
 
 **リスト動的描画:** `Row`/`Column`/`List` の `children` は `{ "path": "/配列パス", "componentId": "テンプレートコンポーネントID" }` をサポートし、エンジンが配列を走査して各要素にテンプレートインスタンスを生成します。テンプレートコンポーネント内では**相対パス**（`/` なし）を記述でき、現在の配列要素パスの前に自動的に付与されます。
 
-> 📖 詳細は元のライブラリドキュメント「[データバインディング](https://github.com/yaobin-kid/a2ui-android#4-数据绑定data-model-binding)」の章をご覧ください。
+> 📖 詳細は元のライブラリドキュメント「[データバインディング](https://github.com/Qinkunex/ultrabarx-a2ui#4-数据绑定data-model-binding)」の章をご覧ください。
 
 ### 5.5 データ更新 sendA2UIUpdateDataModel
 
@@ -626,7 +627,7 @@ public void onA2UIActionCall(A2UIActionCallPayload payload, A2UIActionCallRespon
 }
 ```
 
-> 📖 3 つの action 形式の完全なセマンティクス、内蔵関数リスト、カスタム関数の登録については、元のライブラリドキュメント「[Action の使い方](https://github.com/yaobin-kid/a2ui-android#34-action-用法button-交互)」の章をご覧ください。
+> 📖 3 つの action 形式の完全なセマンティクス、内蔵関数リスト、カスタム関数の登録については、元のライブラリドキュメント「[Action の使い方](https://github.com/Qinkunex/ultrabarx-a2ui#34-action-用法button-交互)」の章をご覧ください。
 
 ### 5.7 LineOS からの能動的取得 onA2UIDataRequest
 
@@ -764,7 +765,7 @@ server.notifyA2UIRender(packageName, instanceId, layoutId, cardId, argsMap,
 
 | 資料 | リンク | 説明 |
 | ---- | ------ | ---- |
-| a2ui-android 描画ライブラリ | [github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android) | **A2UI JSON 記述の権威あるドキュメント**: コンポーネントカタログ、スタイル、データバインディング、Action、関数 |
+| a2ui-android 描画ライブラリ | [https://github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui) | **A2UI JSON 記述の権威あるドキュメント**: コンポーネントカタログ、スタイル、データバインディング、Action、関数 |
 | A2UI 公式仕様 | [a2ui.org/specification/v0.9-a2ui](https://a2ui.org/specification/v0.9-a2ui/) | プロトコル仕様原文 |
 | RFC 6901 JSON Pointer | [tools.ietf.org/html/rfc6901](https://tools.ietf.org/html/rfc6901) | データバインディング path 構文 |
 

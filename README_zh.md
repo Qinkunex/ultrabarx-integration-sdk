@@ -54,7 +54,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.yaobin-kid:ultrabarIntegrated:1.1.0'
+     implementation 'com.github.qinkunex:ultrabarx-integration-sdk:1.1.1'
     implementation "io.netty:netty-all:4.1.94.Final"
     implementation "com.fasterxml.jackson.core:jackson-databind:2.15.2"
     implementation "org.slf4j:slf4j-simple:2.0.7"
@@ -410,9 +410,9 @@ A2UI 让插件用 JSON 描述 UI，由LineOS 渲染为原生界面：
 
 > 📖 **重要：协议与渲染细节以原始库文档为准**
 >
-> 本 SDK（ultrabarIntegrated）只负责**插件 ↔ LineOS 之间的 A2UI 消息传输通道**。A2UI JSON 的格式规范、组件目录、数据绑定语法、Action 语义，由LineOS 集成的渲染库 **[a2ui-android](https://github.com/yaobin-kid/a2ui-android)** 实现并定义。
+> 本 SDK（ultrabarIntegrated）只负责**插件 ↔ LineOS 之间的 A2UI 消息传输通道**。A2UI JSON 的格式规范、组件目录、数据绑定语法、Action 语义，由LineOS 集成的渲染库 **[a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui)** 实现并定义。
 >
-> **书写 A2UI JSON 前，请务必阅读原始库文档：[https://github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android)**
+> **书写 A2UI JSON 前，请务必阅读原始库文档：[https://github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui)**
 >
 > - 协议版本：**A2UI v0.9.1**
 > - 官方规范：[A2UI v0.9.1 Specification](https://a2ui.org/specification/v0.9-a2ui/)

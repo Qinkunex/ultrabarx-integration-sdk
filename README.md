@@ -54,7 +54,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.yaobin-kid:ultrabarIntegrated:1.1.0'
+    implementation 'com.github.qinkunex:ultrabarx-integration-sdk:1.1.1'
     implementation "io.netty:netty-all:4.1.94.Final"
     implementation "com.fasterxml.jackson.core:jackson-databind:2.15.2"
     implementation "org.slf4j:slf4j-simple:2.0.7"
@@ -764,7 +764,7 @@ server.notifyA2UIRender(packageName, instanceId, layoutId, cardId, argsMap,
 
 | Reference | Link | Description |
 | --------- | ---- | ----------- |
-| a2ui-android rendering library | [github.com/yaobin-kid/a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui) | **Authoritative A2UI JSON writing doc**: component catalog, styles, data binding, actions, functions |
+| a2ui-android rendering library | [https://github.com/Qinkunex/ultrabarx-integration-docs](https://github.com/Qinkunex/ultrabarx-integration-docs) | **Authoritative A2UI JSON writing doc**: component catalog, styles, data binding, actions, functions |
 | A2UI official spec | [a2ui.org/specification/v0.9-a2ui](https://a2ui.org/specification/v0.9-a2ui/) | Protocol spec original text |
 | RFC 6901 JSON Pointer | [tools.ietf.org/html/rfc6901](https://tools.ietf.org/html/rfc6901) | Data binding path syntax |
 
