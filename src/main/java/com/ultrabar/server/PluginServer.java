@@ -15,6 +15,8 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
@@ -61,6 +63,13 @@ public class PluginServer {
      */
     private volatile boolean autoPullA2UIDataOnRegister = true;
 
+    /** 灵动魔方图片存储目录，null 表示未配置（上传会返回 IMAGE_STORAGE_NOT_CONFIGURED） */
+    private volatile File imageStorageDir;
+    /** 图片的 HTTP 访问前缀，如 http://192.168.1.10:8080/a2ui-images */
+    private volatile String imageUrlPrefix;
+    /** 图片存储目录总容量上限（字节），<= 0 表示不限制 */
+    private volatile long imageStorageMaxBytes;
+
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel bindChannel;
@@ -101,6 +110,49 @@ public class PluginServer {
      */
     public void setAutoPullA2UIDataOnRegister(boolean autoPull) {
         this.autoPullA2UIDataOnRegister = autoPull;
+    }
+
+    /**
+     * 配置灵动魔方 A2UI 图片的上传存储。宿主只需提供这三项，
+     * SDK 负责落盘、生成访问地址、按容量上限淘汰旧文件。
+     * <p>
+     * 需要宿主自带 HTTP 服务把 {@code storageDir} 映射到 {@code urlPrefix}：
+     * 例如目录 {@code /data/a2ui-images} 对应 {@code http://192.168.1.10:8080/a2ui-images}。
+     *
+     * @param storageDir   图片存储目录（不存在会自动创建）
+     * @param urlPrefix    图片的 HTTP 访问前缀，末尾有无 {@code /} 均可
+     * @param maxTotalBytes 目录总容量上限（字节）；{@code <= 0} 表示不限制。
+     *                      超限时按文件修改时间从旧到新删除，为本次写入腾出空间
+     */
+    public void configureImageStorage(File storageDir, String urlPrefix, long maxTotalBytes) {
+        this.imageStorageDir = storageDir;
+        this.imageUrlPrefix = urlPrefix;
+        this.imageStorageMaxBytes = maxTotalBytes;
+    }
+
+    /** 单独设置图片存储目录。 */
+    public void setImageStorageDir(File storageDir) {
+        this.imageStorageDir = storageDir;
+    }
+
+    /** 单独设置图片的 HTTP 访问前缀。 */
+    public void setImageUrlPrefix(String urlPrefix) {
+        this.imageUrlPrefix = urlPrefix;
+    }
+
+    /**
+     * 单独设置图片存储目录的总容量上限（字节），{@code <= 0} 表示不限制。
+     * 超限写入时会按修改时间从旧到新删除已有图片。
+     */
+    public void setImageStorageMaxBytes(long maxTotalBytes) {
+        this.imageStorageMaxBytes = maxTotalBytes;
+    }
+
+    /**
+     * 便捷方法：按 MB 设置图片存储目录的总容量上限。
+     */
+    public void setImageStorageMaxMegabytes(long maxTotalMegabytes) {
+        this.imageStorageMaxBytes = maxTotalMegabytes <= 0 ? 0 : maxTotalMegabytes * 1024L * 1024L;
     }
 
     public synchronized void start() throws InterruptedException {
@@ -691,6 +743,15 @@ public class PluginServer {
             case HOST_ACTION:
                 handleHostAction(channel, envelope);
                 return;
+            case VIVOCUBE_A2UI:
+                handleVivoCubeA2UI(channel, envelope);
+                return;
+            case VIVOCUBE_A2UI_LAYOUT_ID:
+                handleVivoCubeA2UILayoutId(channel, envelope);
+                return;
+            case VIVOCUBE_A2UI_IMAGE:
+                handleVivoCubeA2UIImage(channel, envelope);
+                return;
 
             default:
                 log.info("ignored plugin message type={} from {}", envelope.getType(), channel.remoteAddress());
@@ -975,6 +1036,231 @@ public class PluginServer {
         }
         write(channel, Envelope.of(MessageType.A2UI_UPDATE_DATA_MODEL_RESULT, envelope.getRequestId(), ack)
                 .withSession(session.sessionId(), session.sessionToken()));
+    }
+
+    /**
+     * 灵动魔方（VivoCube）A2UI 操作：open / layout / data / close，
+     * 按 {@link VivoCubeA2UIPayload#action} 分派到 PluginServerListener 的对应回调。
+     */
+    private void handleVivoCubeA2UI(Channel channel, Envelope envelope) {
+        PluginSession session = sessions.resolve(channel, envelope.getSessionId());
+        if (session == null) {
+            log.warn("vivocube_a2ui without session from {}", channel.remoteAddress());
+            return;
+        }
+        session.touch();
+        VivoCubeA2UIPayload payload;
+        VivoCubeA2UIResultPayload ack = new VivoCubeA2UIResultPayload(true);
+        try {
+            payload = envelope.payloadAs(VivoCubeA2UIPayload.class);
+        } catch (Exception e) {
+            ack = new VivoCubeA2UIResultPayload(false);
+            ack.error = ErrorInfo.of(ErrorCodes.INVALID_PAYLOAD, e.getMessage(), false, null);
+            write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_RESULT, envelope.getRequestId(), ack)
+                    .withSession(session.sessionId(), session.sessionToken()));
+            return;
+        }
+        if (payload == null) {
+            ack = new VivoCubeA2UIResultPayload(false);
+            ack.error = ErrorInfo.of(ErrorCodes.INVALID_PAYLOAD, "payload is required", false, null);
+            write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_RESULT, envelope.getRequestId(), ack)
+                    .withSession(session.sessionId(), session.sessionToken()));
+            return;
+        }
+        if (payload.timestamp == null) {
+            payload.timestamp = System.currentTimeMillis();
+        }
+        String invalid = validateVivoCubeA2UI(payload);
+        if (invalid != null) {
+            ack = new VivoCubeA2UIResultPayload(false);
+            ack.error = ErrorInfo.of(ErrorCodes.INVALID_PAYLOAD, invalid, false, null);
+            write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_RESULT, envelope.getRequestId(), ack)
+                    .withSession(session.sessionId(), session.sessionToken()));
+            return;
+        }
+        try {
+            VivoCubeA2UIResultPayload result;
+            switch (payload.action) {
+                case OPEN:
+                    result = listener.onVivoCubeOpenA2UI(session, payload);
+                    break;
+                case LAYOUT:
+                    result = listener.onVivoCubeSetA2UILayout(session, payload);
+                    break;
+                case DATA:
+                    result = listener.onVivoCubeSetA2UIData(session, payload);
+                    break;
+                case CLOSE:
+                    result = listener.onVivoCubeCloseA2UI(session, payload);
+                    break;
+                default:
+                    result = null;
+                    break;
+            }
+            if (result != null) {
+                ack = result;
+            } else {
+                // 灵动魔方指令必须有明确结果，宿主返回 null 视为未处理，不能默认成功
+                ack = VivoCubeA2UIResultPayload.fail(ErrorCodes.NO_HANDLER,
+                        "host returned no result for action=" + payload.action, false);
+            }
+        } catch (Exception e) {
+            log.error("onVivoCubeA2UI listener failed packageName={} action={}",
+                    session.packageName(), payload.action, e);
+            ack = new VivoCubeA2UIResultPayload(false);
+            ack.error = ErrorInfo.of(ErrorCodes.HANDLER_EXCEPTION, e.getMessage(), false, null);
+        }
+        write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_RESULT, envelope.getRequestId(), ack)
+                .withSession(session.sessionId(), session.sessionToken()));
+    }
+
+    /** 校验灵动魔方 A2UI 指令的必填字段，合法返回 null，否则返回错误描述。 */
+    private static String validateVivoCubeA2UI(VivoCubeA2UIPayload payload) {
+        if (isBlank(payload.moduleId) && isBlank(payload.sn)) {
+            return "moduleId or sn is required";
+        }
+        if (payload.action == null) {
+            return "action is required";
+        }
+        switch (payload.action) {
+            case OPEN:
+                if (isBlank(payload.layout)) {
+                    return "layout is required for action=open";
+                }
+                return null;
+            case LAYOUT:
+                if (isBlank(payload.layout)) {
+                    return "layout is required for action=layout";
+                }
+                return null;
+            case DATA:
+                if (isBlank(payload.data)) {
+                    return "data is required for action=data";
+                }
+                return null;
+            case CLOSE:
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 查询灵动魔方（VivoCube）当前 A2UI 界面版本号，回调 PluginServerListener。
+     */
+    private void handleVivoCubeA2UILayoutId(Channel channel, Envelope envelope) {
+        PluginSession session = sessions.resolve(channel, envelope.getSessionId());
+        if (session == null) {
+            log.warn("vivocube_a2ui_layout_id without session from {}", channel.remoteAddress());
+            return;
+        }
+        session.touch();
+        VivoCubeA2UILayoutIdResultPayload ack;
+        try {
+            VivoCubeA2UILayoutIdQueryPayload payload =
+                    envelope.payloadAs(VivoCubeA2UILayoutIdQueryPayload.class);
+            if (payload == null || (isBlank(payload.moduleId) && isBlank(payload.sn))) {
+                ack = new VivoCubeA2UILayoutIdResultPayload();
+                ack.success = false;
+                ack.error = ErrorInfo.of(ErrorCodes.INVALID_PAYLOAD,
+                        "moduleId or sn is required", false, null);
+            } else {
+                if (payload.timestamp == null) {
+                    payload.timestamp = System.currentTimeMillis();
+                }
+                ack = listener.onVivoCubeGetA2UILayoutId(session, payload);
+                if (ack == null) {
+                    // 查询必须返回明确结果，null 视为未处理
+                    ack = VivoCubeA2UILayoutIdResultPayload.fail(ErrorCodes.NO_HANDLER,
+                            "host returned no result for vivocube_a2ui_layout_id", false);
+                }
+            }
+        } catch (Exception e) {
+            log.error("onVivoCubeGetA2UILayoutId listener failed packageName={}", session.packageName(), e);
+            ack = new VivoCubeA2UILayoutIdResultPayload();
+            ack.success = false;
+            ack.error = ErrorInfo.of(ErrorCodes.HANDLER_EXCEPTION, e.getMessage(), false, null);
+        }
+        write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_LAYOUT_ID_RESULT, envelope.getRequestId(), ack)
+                .withSession(session.sessionId(), session.sessionToken()));
+    }
+
+    /**
+     * 灵动魔方（VivoCube）图片上传：校验 → 落盘 → 返回可访问 URL。
+     * <p>
+     * 存储目录、HTTP 前缀、容量上限由 {@link #configureImageStorage} 配置；
+     * 容量超限时 {@link VivoCubeImageStore} 会按修改时间从旧到新删除旧图。
+     * 成功后通过 {@link PluginServerListener#onVivoCubeImageUploaded} 通知宿主。
+     */
+    private void handleVivoCubeA2UIImage(Channel channel, Envelope envelope) {
+        PluginSession session = sessions.resolve(channel, envelope.getSessionId());
+        if (session == null) {
+            log.warn("vivocube_a2ui_image without session from {}", channel.remoteAddress());
+            return;
+        }
+        session.touch();
+        VivoCubeA2UIImageResultPayload ack;
+        try {
+            VivoCubeA2UIImagePayload payload = envelope.payloadAs(VivoCubeA2UIImagePayload.class);
+            ack = validateVivoCubeA2UIImage(payload);
+            if (ack == null) {
+                if (payload.timestamp == null) {
+                    payload.timestamp = System.currentTimeMillis();
+                }
+                ack = storeVivoCubeImage(session, payload);
+            }
+        } catch (Exception e) {
+            log.error("vivocube_a2ui_image failed packageName={}", session.packageName(), e);
+            ack = VivoCubeA2UIImageResultPayload.fail(ErrorCodes.HANDLER_EXCEPTION, e.getMessage(), false);
+        }
+        write(channel, Envelope.of(MessageType.VIVOCUBE_A2UI_IMAGE_RESULT, envelope.getRequestId(), ack)
+                .withSession(session.sessionId(), session.sessionToken()));
+    }
+
+    /** 把图片写入配置的存储目录，返回带访问地址的应答。 */
+    private VivoCubeA2UIImageResultPayload storeVivoCubeImage(PluginSession session,
+                                                             VivoCubeA2UIImagePayload payload) {
+        File dir = imageStorageDir;
+        String prefix = imageUrlPrefix;
+        if (dir == null || prefix == null || prefix.trim().isEmpty()) {
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.IMAGE_STORAGE_NOT_CONFIGURED,
+                    "call PluginServer.configureImageStorage(dir, urlPrefix, maxTotalBytes) first", false);
+        }
+        VivoCubeImageStore store = new VivoCubeImageStore(dir, prefix, imageStorageMaxBytes);
+        String url;
+        try {
+            url = store.save(payload.imageId, payload.data);
+        } catch (IllegalArgumentException e) {
+            // 单张图片本身就超过目录容量上限
+            log.warn("vivocube_a2ui_image too large imageId={} size={} limit={}",
+                    payload.imageId, payload.data.length, store.maxTotalBytes());
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.IMAGE_STORAGE_FULL, e.getMessage(), false);
+        } catch (IOException e) {
+            log.error("vivocube_a2ui_image write failed imageId={}", payload.imageId, e);
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.IMAGE_WRITE_FAILED, e.getMessage(), true);
+        }
+        log.info("vivocube_a2ui_image stored imageId={} size={} url={} packageName={}",
+                payload.imageId, payload.data.length, url, session.packageName());
+        VivoCubeA2UIImageResultPayload result = VivoCubeA2UIImageResultPayload.ok(payload.imageId, url);
+        try {
+            listener.onVivoCubeImageUploaded(session, payload, result);
+        } catch (Exception e) {
+            log.warn("onVivoCubeImageUploaded listener failed packageName={}", session.packageName(), e);
+        }
+        return result;
+    }
+
+    /** 校验图片上传字段，合法返回 null，非法返回失败应答。 */
+    private static VivoCubeA2UIImageResultPayload validateVivoCubeA2UIImage(VivoCubeA2UIImagePayload payload) {
+        if (payload == null) {
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.INVALID_PAYLOAD, "payload is required", false);
+        }
+        if (isBlank(payload.imageId)) {
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.INVALID_PAYLOAD, "imageId is required", false);
+        }
+        if (payload.data == null || payload.data.length == 0) {
+            return VivoCubeA2UIImageResultPayload.fail(ErrorCodes.INVALID_PAYLOAD, "data is required", false);
+        }
+        return null;
     }
 
     private void handleQueryModules(Channel channel, Envelope envelope) {

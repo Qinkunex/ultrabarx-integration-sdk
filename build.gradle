@@ -48,3 +48,18 @@ publishing {
         }
     }
 }
+
+// 4. 额外产出 AAR：本工程是纯 Java 库（无 AGP），这里按 AAR 规范手工打包
+//    classes.jar（本库字节码）+ AndroidManifest.xml，不影响原有 JAR / JitPack 发布流程。
+//    第三方依赖（netty / jackson / slf4j）按 README 2.1 在宿主工程显式引入，不打进 AAR。
+tasks.register('aar', Zip) {
+    group = 'build'
+    description = 'Builds an AAR (classes.jar + AndroidManifest.xml) from the Java library.'
+    dependsOn tasks.named('jar')
+    archiveFileName = "${rootProject.name}-${project.version}.aar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from(tasks.named('jar').flatMap { it.archiveFile }) {
+        rename { 'classes.jar' }
+    }
+    from('aar/AndroidManifest.xml')
+}

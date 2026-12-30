@@ -77,6 +77,9 @@ public final class InboundDispatcher {
             case A2UI_ACTION_CALL_RESULT:
             case A2UI_RENDER_RESULT:
             case A2UI_ARGS_SCHEMA_RESULT:
+            case VIVOCUBE_A2UI_RESULT:
+            case VIVOCUBE_A2UI_LAYOUT_ID_RESULT:
+            case VIVOCUBE_A2UI_IMAGE_RESULT:
             case QUERY_MODULES_RESULT:
             case HOTKEY_RESULT:
             case MESSAGE_RESULT:

@@ -413,9 +413,9 @@ A2UI 让插件用 JSON 描述 UI，由LineOS 渲染为原生界面：
 
 > 📖 **重要：协议与渲染细节以原始库文档为准**
 >
-> 本 SDK（ultrabarIntegrated）只负责**插件 ↔ LineOS 之间的 A2UI 消息传输通道**。A2UI JSON 的格式规范、组件目录、数据绑定语法、Action 语义，由LineOS 集成的渲染库 **[a2ui-android](https://github.com/yaobin-kid/a2ui-android)** 实现并定义。
+> 本 SDK（ultrabarIntegrated）只负责**插件 ↔ LineOS 之间的 A2UI 消息传输通道**。A2UI JSON 的格式规范、组件目录、数据绑定语法、Action 语义，由LineOS 集成的渲染库 **[a2ui-android](https://github.com/Qinkunex/ultrabarx-a2ui)** 实现并定义。
 >
-> **书写 A2UI JSON 前，请务必阅读原始库文档：[https://github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android)**
+> **书写 A2UI JSON 前，请务必阅读原始库文档：[https://github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui)**
 >
 > - 协议版本：**A2UI v0.9.1**
 > - 官方规范：[A2UI v0.9.1 Specification](https://a2ui.org/specification/v0.9-a2ui/)
@@ -517,7 +517,7 @@ client.refreshA2UI(new A2UIRefreshItem("inst-example", "example-focus", uiList))
 
 **列表动态渲染：** `Row`/`Column`/`List` 的 `children` 支持 `{ "path": "/数组路径", "componentId": "模板组件ID" }`，引擎遍历数组为每项生成模板实例；模板组件内部可写**相对路径**（不带 `/`），自动拼接到当前数组项路径前。
 
-> 📖 完整说明见原始库文档「[数据绑定](https://github.com/yaobin-kid/a2ui-android#4-数据绑定data-model-binding)」章节。
+> 📖 完整说明见原始库文档「[数据绑定](https://github.com/Qinkunex/ultrabarx-a2ui#4-数据绑定data-model-binding)」章节。
 
 ### 5.5 更新数据 sendA2UIUpdateDataModel
 
@@ -629,7 +629,7 @@ public void onA2UIActionCall(A2UIActionCallPayload payload, A2UIActionCallRespon
 }
 ```
 
-> 📖 三种 action 的完整语义、内置函数列表、自定义函数注册，见原始库文档「[Action 用法](https://github.com/yaobin-kid/a2ui-android#34-action-用法button-交互)」章节。
+> 📖 三种 action 的完整语义、内置函数列表、自定义函数注册，见原始库文档「[Action 用法](https://github.com/Qinkunex/ultrabarx-a2ui#34-action-用法button-交互)」章节。
 
 ### 5.7 LineOS 主动拉取 onA2UIDataRequest
 
@@ -763,11 +763,262 @@ server.notifyA2UIRender(packageName, instanceId, layoutId, cardId, argsMap,
 
 > 📌 未实现该回调时默认返回 `NO_HANDLER`；插件必须声明 `supportsA2UI=true` 才会收到通知。
 
-### 5.10 参考资料
+### 5.10 灵动魔方（VivoCube）A2UI 指令
+
+灵动魔方（`ModuleType.VIVO_CUBE`）是**模块端自行渲染** A2UI 的设备：布局由模块内置的渲染器直接绘制，LineOS 不参与渲染，
+插件只需要把「打开 / 换布局 / 刷数据 / 关闭」四条指令下发给指定模块。
+
+> 📌 这 5 个操作是灵动魔方**独有**能力，其他模块类型不支持。
+> 它们的 API 放在独立对象 **`client.vivoCube()`（`VivoCubeA2UIClient`）** 上，
+> 与 LineOS 渲染的通用 A2UI 方法（`refreshA2UI` / `sendA2UIUpdateDataModel` 等）**完全分开**，不会混用。
+>
+> 由于一个插件可能同时服务多个魔方模块，每个操作都提供**两个版本**：按 `moduleId` 定位、按 `sn` 定位。
+> 按调用方手上已有的标识**二选一**即可，不需要同时传两个参数。
+
+#### 客户端 API
+
+```java
+// 灵动魔方专用 API：与通用 A2UI 方法（refreshA2UI / sendA2UIUpdateDataModel 等）分开
+VivoCubeA2UIClient cube = client.vivoCube();
+
+// 1. 唤出浮层 + 下发初始布局（data 可为 null）
+cube.openA2UI(String moduleId, String layout, String data);
+cube.openA2UIBySn(String sn, String layout, String data);
+
+// 2. 只替换布局（不改变已绑定的数据）；模块端 layoutId 会自增
+cube.setA2UILayout(String moduleId, String layout);
+cube.setA2UILayoutBySn(String sn, String layout);
+
+// 3. 刷新数据，触发 ${data.xxx} 重新求值；merge=true 合并、false 整体替换
+cube.setA2UIData(String moduleId, String data, boolean merge);
+cube.setA2UIDataBySn(String sn, String data, boolean merge);
+
+// 4. 关闭浮层
+cube.closeA2UI(String moduleId);
+cube.closeA2UIBySn(String sn);
+
+// 5. 查询当前界面版本号（0 表示还没下发过布局）
+cube.getA2UILayoutId(String moduleId);
+cube.getA2UILayoutIdBySn(String sn);
+```
+
+调用示例：
+
+```java
+// 按 moduleId 定位
+client.vivoCube().openA2UI("cube-01", layoutJson, dataJson)
+      .thenAccept(ack -> {
+          if (!ack.succeeded()) {
+              log.warn("open 失败: {}", ack.error.code);
+          }
+      });
+
+// 按 sn 定位
+client.vivoCube().setA2UIDataBySn("SN-0001", "{\"title\":\"新标题\"}", true);
+
+// 关掉浮层
+client.vivoCube().closeA2UI("cube-01");
+
+// 查询版本号，用于丢弃过期界面产生的事件
+client.vivoCube().getA2UILayoutId("cube-01").thenAccept(r -> {
+    if (r.succeeded()) {
+        int layoutId = r.layoutId == null ? 0 : r.layoutId;
+    }
+});
+```
+
+#### 图片上传 uploadImage
+
+图片由 **LineOS 服务端落盘**并通过自带的 HTTP 服务对外提供访问，插件只需上传字节并拿回地址。
+
+**服务端配置（三项，宿主无需实现存储逻辑）：**
+
+```java
+PluginServer server = new PluginServer(39001);
+server.configureImageStorage(
+        new File("/data/a2ui-images"),              // 存储目录，不存在会自动创建
+        "http://192.168.1.10:8080/a2ui-images",     // HTTP 访问前缀（宿主把该目录映射到这个路径）
+        64L * 1024 * 1024);                         // 目录总容量上限，<= 0 表示不限制
+
+// 也可以分开设置
+// server.setImageStorageDir(dir);
+// server.setImageUrlPrefix(prefix);
+// server.setImageStorageMaxMegabytes(64);
+```
+
+**插件端上传：**
+
+```java
+// 传字节
+client.vivoCube().uploadImage(String imageId, byte[] data);
+// 传文件（SDK 内部读成字节，语义一致）
+client.vivoCube().uploadImage(String imageId, java.io.File file);
+```
+
+```java
+// 直接传 File，省去自己读文件
+client.vivoCube().uploadImage("album-cover", new File("/sdcard/cover.png")).thenAccept(ack -> {
+    if (ack.succeeded()) {
+        String url = ack.url;   // 形如 http://192.168.1.10:8080/a2ui-images/album-cover.png
+        // 布局里用 {"type":"image","src":url}
+    } else {
+        log.warn("上传失败: {} {}", ack.error.code, ack.error.message);
+    }
+});
+```
+
+- 图片是**服务端资源**，与具体模块无关，因此不需要 `moduleId` / `sn` 参数；
+- 两个重载最终走同一条存储链路；`File` 版本在文件为 null、不存在或读取失败时同步抛异常，不发起请求；
+- `data` 为图片原始字节，SDK 在信封里自动 Base64 传输，无需自己编码；
+- 服务端按文件头自动识别格式（png / jpg / gif / webp / bmp，未知为 `.bin`）并生成文件名；
+- 重复上传同一个 `imageId` 表示覆盖，不会重复占用容量；
+- **容量淘汰**：写入后若目录总大小超过上限，按文件修改时间**从旧到新删除**，直到能容纳本次文件；
+  单张图片本身就超过上限时直接拒绝（`IMAGE_STORAGE_FULL`），不会删掉已有数据；
+- 失败错误码：`IMAGE_STORAGE_NOT_CONFIGURED`（未配置目录/前缀）、`IMAGE_STORAGE_FULL`（超容量）、`IMAGE_WRITE_FAILED`（写盘失败，`retryable=true`）。
+
+**服务端回调**（可选，仅用于感知上传成功，不影响返回给插件的结果）：
+
+```java
+@Override
+public void onVivoCubeImageUploaded(PluginSession session, VivoCubeA2UIImagePayload payload,
+                                    VivoCubeA2UIImageResultPayload result) {
+    log.info("图片已上传 imageId={} url={}", payload.imageId, result.url);
+}
+```
+
+#### 服务端回调
+
+指令到达 LineOS 后，服务端按 `payload.action` 分派到 `PluginServerListener` 上对应的回调，
+宿主在此把指令转发给真实模块（如通过 IP 文本通道），再把模块的执行结果作为应答返回。
+
+> ⚠️ **每条指令都必须返回明确结果**：模块 ack 用 `ok(...)`，模块 error 用 `fail(...)`。
+> 未实现这些回调时默认返回 `success=false` + `NO_HANDLER`，插件据此可知宿主未接入，不会出现"静默成功"。
+
+```java
+// 1. open：payload.layout 必填，payload.data 可选
+@Override
+public VivoCubeA2UIResultPayload onVivoCubeOpenA2UI(PluginSession session, VivoCubeA2UIPayload payload) {
+    CubeReply reply = cubeBridge.open(payload.moduleId, payload.sn, payload.layout, payload.data);
+    if (!reply.ok) {
+        // 直接用设备错误码回复（-1 / 400 / 408 / 409 / 413 / 422）
+        return VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.fromCode(reply.code), reply.msg);
+    }
+    // 成功时可以顺带回填指令生效后的界面版本号，插件就不用再查一次
+    return VivoCubeA2UIResultPayload.ok(Integer.valueOf(reply.layoutId));
+}
+
+// 2. layout：payload.layout 为新布局
+@Override
+public VivoCubeA2UIResultPayload onVivoCubeSetA2UILayout(PluginSession session, VivoCubeA2UIPayload payload) {
+    CubeReply reply = cubeBridge.setLayout(payload.moduleId, payload.sn, payload.layout);
+    return reply.ok
+            ? VivoCubeA2UIResultPayload.ok(Integer.valueOf(reply.layoutId))
+            : VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.INVALID_LAYOUT, reply.msg);
+}
+
+// 3. data：payload.data 为新数据，payload.merge 区分合并/替换
+@Override
+public VivoCubeA2UIResultPayload onVivoCubeSetA2UIData(PluginSession session, VivoCubeA2UIPayload payload) {
+    if (!cubeBridge.isOpen(payload.moduleId, payload.sn)) {
+        // 未唤出浮层就刷数据，对应设备 409
+        return VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.NOT_OPENED);
+    }
+    CubeReply reply = cubeBridge.setData(payload.moduleId, payload.sn, payload.data,
+            Boolean.TRUE.equals(payload.merge));
+    return reply.ok
+            ? VivoCubeA2UIResultPayload.ok(Integer.valueOf(reply.layoutId))
+            : VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.fromCode(reply.code), reply.msg);
+}
+
+// 4. close
+@Override
+public VivoCubeA2UIResultPayload onVivoCubeCloseA2UI(PluginSession session, VivoCubeA2UIPayload payload) {
+    CubeReply reply = cubeBridge.close(payload.moduleId, payload.sn);
+    return reply.ok
+            ? VivoCubeA2UIResultPayload.ok()
+            : VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.fromCode(reply.code), reply.msg);
+}
+
+// 5. 查询 layoutId；0 表示未下发过布局
+@Override
+public VivoCubeA2UILayoutIdResultPayload onVivoCubeGetA2UILayoutId(PluginSession session,
+                                                                  VivoCubeA2UILayoutIdQueryPayload payload) {
+    CubeReply reply = cubeBridge.layoutId(payload.moduleId, payload.sn);
+    return reply.ok
+            ? VivoCubeA2UILayoutIdResultPayload.ok(reply.layoutId)
+            : VivoCubeA2UILayoutIdResultPayload.fail(VivoCubeA2UIError.fromCode(reply.code), reply.msg);
+}
+```
+
+#### 结果与错误码
+
+插件端拿到的应答结构：
+
+| 字段 | 类型 | 说明 |
+| ---- | ---- | ---- |
+| `success` | `Boolean` | 模块是否已受理本次指令（对应设备 ack） |
+| `error.code` | `String` | 失败错误码；设备错误按原始数字回传（`"-1"`、`"409"` 等），宿主判定用 `NO_HANDLER` 等字符串码 |
+| `error.message` | `String` | 错误描述，仅用于日志 |
+| `error.retryable` | `Boolean` | 是否值得重试（链路类错误为 true） |
+| `layoutId` | `Integer` | 仅操作类应答有；宿主可回填本次指令生效后的版本号，为 `null` 表示未提供 |
+
+设备端错误码与 `VivoCubeA2UIError` 一一对应：
+
+| code | 枚举 | 含义 | 是否可重试 |
+| ---- | ---- | ---- | ---------- |
+| -1 | `NOT_CONNECTED` | IP 通道未连接，指令没有发出去 | 是 |
+| 400 | `INVALID_PARAM` | 参数非法：JSON 解析失败、缺字段、type 不支持 | 否 |
+| 408 | `FRAME_TIMEOUT` | 分帧超时，设备已丢弃 | 是 |
+| 409 | `NOT_OPENED` | 未唤出浮层却收到 data 指令 | 否 |
+| 413 | `TOO_LARGE` | 消息超限，拼接后超过设备 16KB | 否 |
+| 422 | `INVALID_LAYOUT` | 布局结构非法：控件类型不支持、必填字段缺失 | 否 |
+
+插件端判断示例：
+
+```java
+client.vivoCube().setA2UIData("cube-01", dataJson, true).thenAccept(ack -> {
+    if (ack.succeeded()) {
+        return;
+    }
+    switch (ack.error.code) {
+        case "-1":  // 设备未连接，等重连后重发，不要重试风暴
+        case "408": // 分帧超时，可整条重发
+            scheduleRetry();
+            break;
+        case "409": // 先 open 再 setData
+            client.vivoCube().openA2UI("cube-01", layoutJson, dataJson);
+            break;
+        case "413": // 精简数据或拆成多次 setData
+            break;
+        default:    // 400 / 422 / NO_HANDLER：代码或布局问题，打日志定位
+            log.warn("vivocube a2ui failed: {} {}", ack.error.code, ack.error.message);
+    }
+});
+```
+
+#### 指令字段与校验
+
+| action  | 使用字段                      | 服务端必填校验                      |
+| ------- | ----------------------------- | ----------------------------------- |
+| `open`  | `layout` 必填、`data` 可选    | `layout` 为空 → `INVALID_PAYLOAD`   |
+| `layout`| `layout` 必填                 | `layout` 为空 → `INVALID_PAYLOAD`   |
+| `data`  | `data` 必填、`merge` 可选     | `data` 为空 → `INVALID_PAYLOAD`     |
+| `close` | 无                            | —                                   |
+
+客户端会校验所用的定位参数（`moduleId` 或 `sn`）非空，服务端同样校验二者至少一个非空；
+服务端侧的失败统一通过 `VivoCubeA2UIResultPayload.error`（或 `VivoCubeA2UILayoutIdResultPayload.error`）回传给插件。
+
+#### layoutId 的用途
+
+模块端每成功执行一次 `open` / `setA2UILayout`，界面版本号 `layoutId` 就自增一次。
+模块回传的用户交互事件会带上事件发生时的 `layoutId`；插件可以用 `getA2UILayoutId` 拿到当前值与之比对，
+**丢弃版本号落后的事件**（旧界面已失效，其交互不应再影响业务状态）。
+
+### 5.11 参考资料
 
 | 资料                  | 链接                                                                             | 说明                                                               |
 | --------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| a2ui-android 渲染库   | [github.com/yaobin-kid/a2ui-android](https://github.com/yaobin-kid/a2ui-android) | **A2UI JSON 书写权威文档**：组件目录、样式、数据绑定、Action、函数 |
+| a2ui-android 渲染库   | [github.com/Qinkunex/ultrabarx-a2ui](https://github.com/Qinkunex/ultrabarx-a2ui) | **A2UI JSON 书写权威文档**：组件目录、样式、数据绑定、Action、函数 |
 | A2UI 官方规范         | [a2ui.org/specification/v0.9-a2ui](https://a2ui.org/specification/v0.9-a2ui/)    | 协议规范原文                                                       |
 | RFC 6901 JSON Pointer | [tools.ietf.org/html/rfc6901](https://tools.ietf.org/html/rfc6901)               | 数据绑定 path 语法                                                 |
 
@@ -1204,6 +1455,17 @@ client.sendHostAction(HostActionRequest.execCmd()
 | `onA2UIDataRequest()`                                              | LineOS 主动拉取 A2UI 数据（默认返回空列表）       | A2UI 插件建议      |
 | `onA2UIRender(A2UIRenderPayload, A2UIRenderResponder)`             | 卡片首次渲染/刷新渲染通知（默认回 NO_HANDLER）    | A2UI 插件可选      |
 | `onMessage(MessagePayload, MessageResponder)`                      | LineOS 下发消息（默认回 NO_HANDLER）              | 可选               |
+
+`PluginServerListener` 的灵动魔方（VivoCube）A2UI 回调（均为 `default` 实现，默认成功）：
+
+| 回调                                                                       | 触发时机                                |
+| -------------------------------------------------------------------------- | --------------------------------------- |
+| `onVivoCubeOpenA2UI(PluginSession, VivoCubeA2UIPayload)`                    | `client.vivoCube().openA2UI(...)` / `...BySn(...)`      |
+| `onVivoCubeSetA2UILayout(PluginSession, VivoCubeA2UIPayload)`               | `client.vivoCube().setA2UILayout(...)` / `...BySn(...)` |
+| `onVivoCubeSetA2UIData(PluginSession, VivoCubeA2UIPayload)`                 | `client.vivoCube().setA2UIData(...)` / `...BySn(...)`   |
+| `onVivoCubeCloseA2UI(PluginSession, VivoCubeA2UIPayload)`                   | `client.vivoCube().closeA2UI(...)` / `...BySn(...)`     |
+| `onVivoCubeGetA2UILayoutId(PluginSession, VivoCubeA2UILayoutIdQueryPayload)`| `client.vivoCube().getA2UILayoutId(...)` / `...BySn(...)` |
+| `onVivoCubeImageUploaded(PluginSession, VivoCubeA2UIImagePayload, VivoCubeA2UIImageResultPayload)` | `client.vivoCube().uploadImage(...)`（通知，存储由服务端完成） |
 
 **Responder 通用约定：**
 

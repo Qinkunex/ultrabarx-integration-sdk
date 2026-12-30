@@ -12,7 +12,14 @@ import com.ultrabar.plugin.model.MessageResultPayload;
 import com.ultrabar.plugin.model.ModuleEventPayload;
 import com.ultrabar.plugin.model.HostActionRequest;
 import com.ultrabar.plugin.model.HostActionResultPayload;
+import com.ultrabar.plugin.model.ErrorCodes;
 import com.ultrabar.plugin.model.ModuleInfo;
+import com.ultrabar.plugin.model.VivoCubeA2UILayoutIdQueryPayload;
+import com.ultrabar.plugin.model.VivoCubeA2UILayoutIdResultPayload;
+import com.ultrabar.plugin.model.VivoCubeA2UIImagePayload;
+import com.ultrabar.plugin.model.VivoCubeA2UIImageResultPayload;
+import com.ultrabar.plugin.model.VivoCubeA2UIPayload;
+import com.ultrabar.plugin.model.VivoCubeA2UIResultPayload;
 
 import java.util.Collections;
 import java.util.List;
@@ -95,6 +102,93 @@ public interface PluginServerListener {
         HotkeyResultPayload r = new HotkeyResultPayload();
         r.success = true;
         return r;
+    }
+
+    /**
+     * 插件请求唤出灵动魔方（{@code ModuleType.VIVO_CUBE}）模块的 A2UI 浮层时触发
+     * （{@code PluginClient.vivoCube().openA2UI / openA2UIBySn}）。
+     * <p>
+     * {@code payload.moduleId} / {@code payload.sn} 二选一定位目标模块（另一个为 null）；
+     * {@code payload.layout} 为布局 JSON，{@code payload.data} 为可选的初始数据。
+     * 宿主需把指令下发给对应模块，并按模块回执返回结果：
+     * <ul>
+     *   <li>模块 ack：{@code return VivoCubeA2UIResultPayload.ok(layoutId);}</li>
+     *   <li>模块 error：{@code return VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.NOT_OPENED);}</li>
+     * </ul>
+     * <p>
+     * <b>必须返回明确结果</b>：默认实现返回 {@code NO_HANDLER} 失败，调用方据此可知宿主未接入。
+     */
+    default VivoCubeA2UIResultPayload onVivoCubeOpenA2UI(PluginSession session, VivoCubeA2UIPayload payload) {
+        return VivoCubeA2UIResultPayload.fail(ErrorCodes.NO_HANDLER,
+                "host did not implement onVivoCubeOpenA2UI", false);
+    }
+
+    /**
+     * 插件请求替换灵动魔方模块 A2UI 布局时触发
+     * （{@code PluginClient.vivoCube().setA2UILayout / setA2UILayoutBySn}）。
+     * {@code payload.layout} 为新布局 JSON。
+     * <p>
+     * <b>必须返回明确结果</b>：默认实现返回 {@code NO_HANDLER} 失败。
+     */
+    default VivoCubeA2UIResultPayload onVivoCubeSetA2UILayout(PluginSession session, VivoCubeA2UIPayload payload) {
+        return VivoCubeA2UIResultPayload.fail(ErrorCodes.NO_HANDLER,
+                "host did not implement onVivoCubeSetA2UILayout", false);
+    }
+
+    /**
+     * 插件请求刷新灵动魔方模块 A2UI 数据时触发
+     * （{@code PluginClient.vivoCube().setA2UIData / setA2UIDataBySn}）。
+     * {@code payload.data} 为新数据 JSON，{@code payload.merge} 为 true 表示合并、false 表示整体替换。
+     * <p>
+     * 模块未 open 时下发数据会失败，此时应返回
+     * {@code VivoCubeA2UIResultPayload.fail(VivoCubeA2UIError.NOT_OPENED)}。
+     * <p>
+     * <b>必须返回明确结果</b>：默认实现返回 {@code NO_HANDLER} 失败。
+     */
+    default VivoCubeA2UIResultPayload onVivoCubeSetA2UIData(PluginSession session, VivoCubeA2UIPayload payload) {
+        return VivoCubeA2UIResultPayload.fail(ErrorCodes.NO_HANDLER,
+                "host did not implement onVivoCubeSetA2UIData", false);
+    }
+
+    /**
+     * 插件请求关闭灵动魔方模块 A2UI 浮层时触发
+     * （{@code PluginClient.vivoCube().closeA2UI / closeA2UIBySn}）。
+     * <p>
+     * <b>必须返回明确结果</b>：默认实现返回 {@code NO_HANDLER} 失败。
+     */
+    default VivoCubeA2UIResultPayload onVivoCubeCloseA2UI(PluginSession session, VivoCubeA2UIPayload payload) {
+        return VivoCubeA2UIResultPayload.fail(ErrorCodes.NO_HANDLER,
+                "host did not implement onVivoCubeCloseA2UI", false);
+    }
+
+    /**
+     * 插件查询灵动魔方模块当前 A2UI 界面版本号时触发
+     * （{@code PluginClient.vivoCube().getA2UILayoutId / getA2UILayoutIdBySn}）。
+     * <p>
+     * 成功返回 {@code return VivoCubeA2UILayoutIdResultPayload.ok(layoutId);}（0 表示未下发过布局）；
+     * 模块离线等失败场景返回 {@code VivoCubeA2UILayoutIdResultPayload.fail(VivoCubeA2UIError.NOT_CONNECTED)}。
+     * <p>
+     * <b>必须返回明确结果</b>：默认实现返回 {@code NO_HANDLER} 失败。
+     */
+    default VivoCubeA2UILayoutIdResultPayload onVivoCubeGetA2UILayoutId(PluginSession session,
+                                                                      VivoCubeA2UILayoutIdQueryPayload payload) {
+        return VivoCubeA2UILayoutIdResultPayload.fail(ErrorCodes.NO_HANDLER,
+                "host did not implement onVivoCubeGetA2UILayoutId", false);
+    }
+
+    /**
+     * 插件上传灵动魔方模块的图片资源成功后触发
+     * （{@code PluginClient.vivoCube().uploadImage}）。
+     * <p>
+     * 存储由 {@link PluginServer#configureImageStorage} 配置的目录完成：
+     * 落盘、生成访问地址、按容量上限淘汰旧图都由 SDK 处理，宿主无需实现存储逻辑，
+     * 这里只用于感知上传结果（记录业务日志、同步界面等）。
+     * <p>
+     * {@code payload.imageId} 为布局引用的资源 id，{@code payload.data} 为图片原始字节，
+     * {@code result.url} 为可访问地址。本回调抛异常不会影响已返回给插件的结果。
+     */
+    default void onVivoCubeImageUploaded(PluginSession session, VivoCubeA2UIImagePayload payload,
+                                         VivoCubeA2UIImageResultPayload result) {
     }
 
     /**

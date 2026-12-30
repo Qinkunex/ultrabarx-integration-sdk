@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  本工程是纯 Java 库（java 插件 + JitPack JAR 发布），没有引入 AGP。
+  该清单仅用于 `gradlew aar` 任务手工打包 AAR 产物，AGP 通过 package 属性确定库的 namespace。
+  依赖（netty / jackson / slf4j）不打包进 AAR，仍按 README 2.1 在宿主工程中显式引入。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.ultrabar.plugin" />

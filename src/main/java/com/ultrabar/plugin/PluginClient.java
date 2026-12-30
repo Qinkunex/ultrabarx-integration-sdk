@@ -68,6 +68,7 @@ public class PluginClient {
     private final LineConnection connection;
     private final RequestTable requests;
     private final EnvelopeClient envelopes;
+    private final VivoCubeA2UIClient vivoCube;
     private final Handshake handshake;
     private final HeartbeatScheduler heartbeat;
     private final ListenerNotifier notifier;
@@ -119,6 +120,7 @@ public class PluginClient {
 
         EnvelopeClient envelopes = new EnvelopeClient(connection, requests, session);
         this.envelopes = envelopes;
+        this.vivoCube = new VivoCubeA2UIClient(envelopes);
         this.heartbeat = new HeartbeatScheduler(scheduler, envelopes, session, connection);
         this.handshake = new Handshake(envelopes, session, heartbeat, notifier, connection, scheduler);
         handshake.setOnSessionReady(new Runnable() {
@@ -252,6 +254,25 @@ public class PluginClient {
         payload.incremental = incremental;
         return envelopes.request(MessageType.A2UI_UPDATE_DATA_MODEL, payload,
                 A2UIUpdateDataModelResultPayload.class);
+    }
+
+    /**
+     * 获取灵动魔方（{@code ModuleType.VIVO_CUBE}）模块专用的 A2UI 指令 API。
+     * <p>
+     * 灵动魔方的布局由模块端自行渲染，与 LineOS 渲染的通用 A2UI 能力
+     * （{@link #refreshA2UI} / {@link #sendA2UIUpdateDataModel} 等）是两套独立接口，
+     * 因此单独放在 {@link VivoCubeA2UIClient} 上，避免混用：
+     *
+     * <pre>
+     * client.vivoCube().openA2UI("cube-01", layoutJson, dataJson);
+     * client.vivoCube().setA2UILayoutBySn("SN-0001", layoutJson);
+     * client.vivoCube().setA2UIData("cube-01", dataJson, true);
+     * client.vivoCube().closeA2UI("cube-01");
+     * client.vivoCube().getA2UILayoutId("cube-01");
+     * </pre>
+     */
+    public VivoCubeA2UIClient vivoCube() {
+        return vivoCube;
     }
 
     /**

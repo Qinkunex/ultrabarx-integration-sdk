@@ -42,6 +42,13 @@ public enum MessageType {
     A2UI_ARGS_SCHEMA_REQUEST("a2ui_args_schema_request", A2UIArgsSchemaRequestPayload.class),
     A2UI_ARGS_SCHEMA_RESULT("a2ui_args_schema_result", A2UIArgsSchemaResultPayload.class),
 
+    VIVOCUBE_A2UI("vivocube_a2ui", VivoCubeA2UIPayload.class),
+    VIVOCUBE_A2UI_RESULT("vivocube_a2ui_result", VivoCubeA2UIResultPayload.class),
+    VIVOCUBE_A2UI_LAYOUT_ID("vivocube_a2ui_layout_id", VivoCubeA2UILayoutIdQueryPayload.class),
+    VIVOCUBE_A2UI_LAYOUT_ID_RESULT("vivocube_a2ui_layout_id_result", VivoCubeA2UILayoutIdResultPayload.class),
+    VIVOCUBE_A2UI_IMAGE("vivocube_a2ui_image", VivoCubeA2UIImagePayload.class),
+    VIVOCUBE_A2UI_IMAGE_RESULT("vivocube_a2ui_image_result", VivoCubeA2UIImageResultPayload.class),
+
     QUERY_MODULES("query_modules", QueryModulesPayload.class),
     QUERY_MODULES_RESULT("query_modules_result", QueryModulesResultPayload.class),
 
